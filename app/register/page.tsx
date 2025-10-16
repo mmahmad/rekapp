@@ -3,11 +3,10 @@
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
-import { signIn } from "next-auth/react"
+import { createClient } from "@/lib/supabase/client"
 
 export default function RegisterPage() {
   const router = useRouter()
-  const [name, setName] = useState("")
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [error, setError] = useState("")
@@ -19,32 +18,19 @@ export default function RegisterPage() {
     setLoading(true)
 
     try {
-      const response = await fetch("/api/register", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ email, password, name }),
-      })
-
-      const data = await response.json()
-
-      if (!response.ok) {
-        setError(data.error || "Something went wrong")
-        setLoading(false)
-        return
-      }
-
-      const result = await signIn("credentials", {
+      const supabase = createClient()
+      const { error } = await supabase.auth.signUp({
         email,
         password,
-        redirect: false,
+        options: {
+          emailRedirectTo: `${window.location.origin}/api/auth/callback`,
+        },
       })
 
-      if (result?.error) {
-        setError("Account created but login failed")
+      if (error) {
+        setError(error.message)
       } else {
-        router.push("/")
+        router.push("/groups")
         router.refresh()
       }
     } catch (error) {
@@ -69,19 +55,6 @@ export default function RegisterPage() {
             </div>
           )}
           <div className="space-y-4">
-            <div>
-              <label htmlFor="name" className="block text-sm font-medium text-gray-700">
-                Name
-              </label>
-              <input
-                id="name"
-                name="name"
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
-              />
-            </div>
             <div>
               <label htmlFor="email" className="block text-sm font-medium text-gray-700">
                 Email

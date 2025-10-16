@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server"
-import { getServerSession } from "next-auth"
-import { authOptions } from "@/lib/auth"
+import { createClient } from "@/lib/supabase/server"
 import { prisma } from "@/lib/prisma"
 
 export async function GET(
@@ -9,16 +8,17 @@ export async function GET(
 ) {
   const { groupId } = await params
   try {
-    const session = await getServerSession(authOptions)
+    const supabase = await createClient()
+    const { data: { user } } = await supabase.auth.getUser()
     
-    if (!session?.user) {
+    if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
     const isMember = await prisma.groupMember.findUnique({
       where: {
         userId_groupId: {
-          userId: session.user.id,
+          userId: user.id,
           groupId: groupId
         }
       }
@@ -36,7 +36,6 @@ export async function GET(
         author: {
           select: {
             id: true,
-            name: true,
             email: true
           }
         },
@@ -45,7 +44,6 @@ export async function GET(
             author: {
               select: {
                 id: true,
-                name: true,
                 email: true
               }
             }
@@ -76,16 +74,17 @@ export async function POST(
 ) {
   const { groupId } = await params
   try {
-    const session = await getServerSession(authOptions)
+    const supabase = await createClient()
+    const { data: { user } } = await supabase.auth.getUser()
     
-    if (!session?.user) {
+    if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
     const isMember = await prisma.groupMember.findUnique({
       where: {
         userId_groupId: {
-          userId: session.user.id,
+          userId: user.id,
           groupId: groupId
         }
       }
@@ -112,14 +111,13 @@ export async function POST(
         address,
         dishName,
         notes,
-        authorId: session.user.id,
+        authorId: user.id,
         groupId: groupId
       },
       include: {
         author: {
           select: {
             id: true,
-            name: true,
             email: true
           }
         },

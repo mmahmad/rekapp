@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server"
-import { getServerSession } from "next-auth"
-import { authOptions } from "@/lib/auth"
+import { createClient } from "@/lib/supabase/server"
 import { prisma } from "@/lib/prisma"
 
 export async function POST(request: Request) {
   try {
-    const session = await getServerSession(authOptions)
+    const supabase = await createClient()
+    const { data: { user } } = await supabase.auth.getUser()
     
-    if (!session?.user) {
+    if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
@@ -35,7 +35,7 @@ export async function POST(request: Request) {
     const existingMember = await prisma.groupMember.findUnique({
       where: {
         userId_groupId: {
-          userId: session.user.id,
+          userId: user.id,
           groupId: group.id
         }
       }
@@ -50,7 +50,7 @@ export async function POST(request: Request) {
 
     await prisma.groupMember.create({
       data: {
-        userId: session.user.id,
+        userId: user.id,
         groupId: group.id,
         role: "member"
       }
@@ -62,11 +62,10 @@ export async function POST(request: Request) {
         members: {
           include: {
             user: {
-              select: {
-                id: true,
-                name: true,
-                email: true
-              }
+            select: {
+            id: true,
+            email: true
+            }
             }
           }
         }

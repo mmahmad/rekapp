@@ -138,12 +138,14 @@ export default function GroupPage() {
             >
               Rekapp
             </h1>
-            <a
-              href="/api/auth/signout"
-              className="text-sm text-gray-600 hover:text-gray-900"
-            >
-              Sign out
-            </a>
+            <form action="/api/auth/signout" method="POST">
+              <button
+                type="submit"
+                className="text-sm text-gray-600 hover:text-gray-900"
+              >
+                Sign out
+              </button>
+            </form>
           </div>
         </div>
       </nav>

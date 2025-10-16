@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server"
-import { getServerSession } from "next-auth"
-import { authOptions } from "@/lib/auth"
+import { createClient } from "@/lib/supabase/server"
 import { prisma } from "@/lib/prisma"
 
 export async function POST(
@@ -9,9 +8,10 @@ export async function POST(
 ) {
   const { id } = await params
   try {
-    const session = await getServerSession(authOptions)
+    const supabase = await createClient()
+    const { data: { user } } = await supabase.auth.getUser()
     
-    if (!session?.user) {
+    if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
@@ -31,7 +31,7 @@ export async function POST(
     }
 
     const isMember = recommendation.group.members.some(
-      (member) => member.userId === session.user.id
+      (member) => member.userId === user.id
     )
 
     if (!isMember) {
@@ -51,14 +51,13 @@ export async function POST(
     const comment = await prisma.comment.create({
       data: {
         content,
-        authorId: session.user.id,
+        authorId: user.id,
         recommendationId: id
       },
       include: {
         author: {
           select: {
             id: true,
-            name: true,
             email: true
           }
         }

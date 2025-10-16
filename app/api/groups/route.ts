@@ -1,21 +1,30 @@
 import { NextResponse } from "next/server"
-import { getServerSession } from "next-auth"
-import { authOptions } from "@/lib/auth"
+import { createClient } from "@/lib/supabase/server"
 import { prisma } from "@/lib/prisma"
 
 export async function GET() {
   try {
-    const session = await getServerSession(authOptions)
+    const supabase = await createClient()
+    const { data: { user } } = await supabase.auth.getUser()
     
-    if (!session?.user) {
+    if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
+
+    await prisma.user.upsert({
+      where: { id: user.id },
+      update: { email: user.email! },
+      create: {
+        id: user.id,
+        email: user.email!,
+      },
+    })
 
     const groups = await prisma.group.findMany({
       where: {
         members: {
           some: {
-            userId: session.user.id
+            userId: user.id
           }
         }
       },
@@ -23,11 +32,10 @@ export async function GET() {
         members: {
           include: {
             user: {
-              select: {
-                id: true,
-                name: true,
-                email: true
-              }
+            select: {
+            id: true,
+            email: true
+            }
             }
           }
         },
@@ -51,11 +59,21 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const session = await getServerSession(authOptions)
+    const supabase = await createClient()
+    const { data: { user } } = await supabase.auth.getUser()
     
-    if (!session?.user) {
+    if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
+
+    await prisma.user.upsert({
+      where: { id: user.id },
+      update: { email: user.email! },
+      create: {
+        id: user.id,
+        email: user.email!,
+      },
+    })
 
     const body = await request.json()
     const { name, description } = body
@@ -71,10 +89,10 @@ export async function POST(request: Request) {
       data: {
         name,
         description,
-        createdById: session.user.id,
+        createdById: user.id,
         members: {
           create: {
-            userId: session.user.id,
+            userId: user.id,
             role: "admin"
           }
         }
@@ -85,7 +103,6 @@ export async function POST(request: Request) {
             user: {
               select: {
                 id: true,
-                name: true,
                 email: true
               }
             }
